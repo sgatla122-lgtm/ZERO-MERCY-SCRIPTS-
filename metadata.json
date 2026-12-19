@@ -1,0 +1,6 @@
+{
+  "name": "ZERO MERCY",
+  "description": "ZERO MERCY — Precision game automation scripts, universal Lua loader, and verified module suite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
