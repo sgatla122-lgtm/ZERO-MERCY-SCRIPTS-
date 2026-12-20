@@ -10,18 +10,15 @@ interface Palette {
   core: string;
 }
 
-const PALETTES: Palette[] = [
-  { name: 'Ember', bg: '#1C1C1B', flower: '#D9603A', stem: '#A8A08A', line: '#FFD0B8', type: '#F4EFE6', core: '#0E0B0A' },
-  { name: 'Night', bg: '#0A1520', flower: '#F2502E', stem: '#6F8E9E', line: '#FFC2AE', type: '#FFFFFF', core: '#05080C' },
-  { name: 'Soft', bg: '#181F2C', flower: '#EB6F70', stem: '#8AA6A3', line: '#FFD6D2', type: '#FFFFFF', core: '#0B0E15' },
-  { name: 'Field', bg: '#22301F', flower: '#E8643C', stem: '#B9C79A', line: '#FFD8C2', type: '#F6F1E6', core: '#0F160E' },
-  { name: 'Dusk', bg: '#2A1E2E', flower: '#F07A5A', stem: '#B49AB8', line: '#FFD9CC', type: '#FFF4EE', core: '#140D16' },
-  { name: 'Clay', bg: '#3A2A22', flower: '#F28C5B', stem: '#C9B79C', line: '#FFE0CC', type: '#FFF6EC', core: '#1C130E' },
-  { name: 'Linen', bg: '#F1EBE0', flower: '#D9472B', stem: '#5E6B4E', line: '#FFD3C2', type: '#1E1B18', core: '#1E1B18' },
-  { name: 'Butter', bg: '#F6E7B8', flower: '#D8432C', stem: '#4F6B3A', line: '#FFCDB8', type: '#241D14', core: '#241D14' },
-  { name: 'Blush', bg: '#F4D6D0', flower: '#C83A30', stem: '#6E7F5C', line: '#FFE1DA', type: '#2A1A18', core: '#2A1A18' },
-  { name: 'Mono', bg: '#0B0B0C', flower: '#E9E4DA', stem: '#6B6B6B', line: '#0B0B0C', type: '#FFFFFF', core: '#0B0B0C' },
-];
+const EMBER_PALETTE: Palette = {
+  name: 'Ember',
+  bg: '#1C1C1B',
+  flower: '#D9603A',
+  stem: '#A8A08A',
+  line: '#FFD0B8',
+  type: '#F4EFE6',
+  core: '#0E0B0A',
+};
 
 const INTRO_TEXT = 'ZERO MERCY';
 const INTRO_DURATION_MS = 5600;
@@ -203,11 +200,6 @@ function smoothstep(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
-function isLightBg(hex: string): boolean {
-  const r = parseInt(hex.slice(1, 3), 16);
-  return r > 140;
-}
-
 function traceSmoothClosed(ctx: CanvasRenderingContext2D, pts: Pt[]): void {
   const n = pts.length;
   if (n < 3) return;
@@ -373,17 +365,12 @@ interface LetterbloomLoaderProps {
 export function LetterbloomLoader({ onComplete }: LetterbloomLoaderProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [paletteIdx, setPaletteIdx] = useState(0);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
   const [exiting, setExiting] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const paletteRef = useRef<Palette>(PALETTES[0]);
+  const paletteRef = useRef<Palette>(EMBER_PALETTE);
   const doneRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
-
-  useEffect(() => {
-    paletteRef.current = PALETTES[paletteIdx];
-  }, [paletteIdx]);
 
   const finishIntro = () => {
     if (doneRef.current) return;
@@ -391,7 +378,7 @@ export function LetterbloomLoader({ onComplete }: LetterbloomLoaderProps) {
     setExiting(true);
     window.setTimeout(() => {
       onCompleteRef.current();
-    }, 420);
+    }, 520);
   };
 
   useEffect(() => {
@@ -1610,9 +1597,11 @@ export function LetterbloomLoader({ onComplete }: LetterbloomLoaderProps) {
       const dt = Math.min(64, Math.max(1, now - prevTime));
       prevTime = now;
 
-      // Update progress bar
-      const pct = Math.min(100, Math.round((nowMs / INTRO_DURATION_MS) * 100));
-      setProgress(pct);
+      // Smoothly update progress hairline directly without React re-renders
+      if (progressBarRef.current) {
+        const pct = Math.min(100, (nowMs / INTRO_DURATION_MS) * 100);
+        progressBarRef.current.style.width = `${pct.toFixed(2)}%`;
+      }
 
       // Scripted typing of "ZERO MERCY"
       while (scheduleIdx < charSchedule.length && nowMs >= charSchedule[scheduleIdx].atMs) {
@@ -1836,9 +1825,7 @@ export function LetterbloomLoader({ onComplete }: LetterbloomLoaderProps) {
     };
   }, []);
 
-  const pal = PALETTES[paletteIdx];
-  const light = isLightBg(pal.bg);
-  const borderCol = light ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.22)';
+  const pal = EMBER_PALETTE;
 
   return (
     <div
@@ -1848,93 +1835,23 @@ export function LetterbloomLoader({ onComplete }: LetterbloomLoaderProps) {
         color: pal.type,
         fontFamily: '"DM Mono", ui-monospace, SFMono-Regular, monospace',
       }}
-      className={`fixed inset-0 z-[100] cursor-text select-none overflow-hidden transition-opacity duration-400 ${
+      className={`fixed inset-0 z-[100] cursor-default select-none overflow-hidden transition-opacity duration-500 ease-out ${
         exiting ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
 
-      {/* Top-left subtle wordmark */}
-      <div
-        className="pointer-events-none absolute top-[22px] left-[26px] text-[15px] leading-none tracking-[0.04em]"
-        style={{ color: pal.type }}
-      >
-        zero mercy
-      </div>
-
-      {/* Top-right Enter / Skip pill */}
-      <button
-        type="button"
-        onClick={finishIntro}
-        style={{
-          color: pal.bg,
-          backgroundColor: pal.type,
-          borderColor: borderCol,
-        }}
-        className="zm-no-water-btn absolute top-[16px] right-[18px] inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-[18px] py-[8px] text-[13px] tracking-[0.04em] transition-transform hover:scale-105"
-      >
-        <span>Enter</span>
-        <span aria-hidden="true">→</span>
-      </button>
-
-      {/* Bottom bar matching Letterbloom layout */}
-      <div
-        className="pointer-events-none absolute right-[20px] bottom-[34px] left-[26px] flex flex-wrap items-center justify-between gap-4 text-[12px] tracking-[0.06em] sm:text-[13px]"
-        style={{ color: pal.type }}
-      >
-        <div className="flex flex-wrap items-center gap-[22px] opacity-85 sm:gap-[31px]">
-          <span>loading garden</span>
-          <span className="hidden sm:inline">move cursor to lean</span>
-          <span className="hidden md:inline">click for butterfly</span>
-        </div>
-
-        <div
-          className="pointer-events-auto flex items-center gap-[6px] rounded-full border px-[6px] py-[4px]"
-          style={{ borderColor: borderCol, backgroundColor: pal.bg }}
-        >
-          {PALETTES.map((p, idx) => {
-            const active = idx === paletteIdx;
-            return (
-              <button
-                key={p.name}
-                type="button"
-                aria-label={`Palette ${p.name}`}
-                onClick={() => setPaletteIdx(idx)}
-                style={{
-                  backgroundColor: p.bg,
-                  boxShadow: active
-                    ? `0 0 0 1.5px ${pal.type}`
-                    : p.bg === pal.bg
-                    ? `0 0 0 1px ${borderCol}`
-                    : 'none',
-                  transform: active ? 'scale(1.1)' : 'scale(1)',
-                }}
-                className="zm-no-water-btn flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-115 sm:h-[24px] sm:w-[24px]"
-              >
-                <span
-                  className="block rounded-full"
-                  style={{
-                    width: '46%',
-                    height: '46%',
-                    backgroundColor: p.flower,
-                  }}
-                />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Subtle 2px progress hairline along bottom edge */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] opacity-30"
+        className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] opacity-25"
         style={{ backgroundColor: pal.type }}
       >
         <div
-          className="h-full transition-[width] duration-75"
+          ref={progressBarRef}
+          className="h-full will-change-[width]"
           style={{
-            width: `${progress}%`,
+            width: '0%',
             backgroundColor: pal.flower,
           }}
         />
